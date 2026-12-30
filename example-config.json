@@ -1,8 +1,4 @@
 {
-  "clientId": "",
-  "guildId": "",
   "token": "",
-  "feedbackChannel": "",
-  "bugChannel": "",
-  "logsChannel": ""
+  "guildIds": [""]
 }
