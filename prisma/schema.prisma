@@ -1,58 +1,135 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
-  provider = "prisma-client-js"
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  importFileExtension    = "ts"
+  generatedFileExtension = "ts"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
-// A user's data
-model User {
-  id    String @id
-  posts Post[]
-  votes Vote[]
+/// One server's settings. Every server has its own bug list and numbering.
+model Guild {
+  id               String    @id
+  style            Style     @default(SUPPORT)
+  /// Where everyone goes to report a bug. The bot keeps a message with the report button at the bottom.
+  /// In TESTING and ALPHA, the reports are posted here too.
+  buttonChannelID  String?
+  /// SUPPORT only. Where staff work on open reports, and where finished ones go.
+  reportsChannelID String?
+  logsChannelID    String?
+  /// Where the message with the report button is now.
+  stickyChannelID  String?
+  stickyMessageID  String?
+  /// Roles and people who can work on reports, besides anyone with Manage Server.
+  staffRoleIDs     String[]
+  staffUserIDs     String[]
+  nextNumber       Int       @default(1)
+  /// ALPHA only. `/resettesting` counts the bug reports sent since then.
+  lastResetAt      DateTime?
+  reports          Report[]
 }
 
-// Represents a post made
-// Can be any type of post, using PostType enum
-model Post {
+model Report {
+  id        Int      @id @default(autoincrement())
+  guild     Guild    @relation(fields: [guildID], references: [id], onDelete: Cascade)
+  guildID   String
+  /// The number people see. It counts up separately in each server.
+  number    Int
+  userID    String
+  username  String?
+  createdAt DateTime @default(now())
+
   description String
-  id          Int      @id @default(autoincrement())
-  image       String?
-  link        String?
-  messageID   String?
-  removed     Boolean  @default(false)
-  solved      Boolean  @default(false)
-  steps       String?
-  threadID    String?
-  timestamp   DateTime
-  type        PostType
-  votes       Vote[]
+  steps       String
+  frequency   Frequency?
+  files       File[]
 
-  user   User   @relation(fields: [userID], references: [id], onDelete: Cascade)
-  userID String
+  status       Status        @default(NEW)
+  /// Who last changed the status.
+  staffID      String?
+  removeReason RemoveReason?
+  removeNote   String?
+  rewarded     Boolean       @default(false)
+  closedAt     DateTime?
+  questions    Question[]
+
+  /// Where the card is now. An open report without one still needs to be posted.
+  channelID String?
+  messageID String?
+
+  @@unique([guildID, number])
+  @@index([status, messageID])
 }
 
-// Represents a vote on any post
-// Shows whether the user could reproduce the bug
-model Vote {
-  reproduced Boolean
-  timestamp  DateTime
+/// A file attached to the staff card. Discord hosts the contents.
+model File {
+  id       Int      @id @default(autoincrement())
+  report   Report   @relation(fields: [reportID], references: [id], onDelete: Cascade)
+  reportID Int
+  name     String
+  kind     FileKind
 
-  user   User   @relation(fields: [userID], references: [id], onDelete: SetNull)
-  userID String
-
-  post   Post @relation(fields: [postID], references: [id], onDelete: Cascade)
-  postID Int
-
-  @@id([userID, postID])
+  @@index([reportID])
 }
 
-enum PostType {
-  BUG
-  FEEDBACK
+/// Something staff asked the reporter by DM.
+model Question {
+  id         Int       @id @default(autoincrement())
+  report     Report    @relation(fields: [reportID], references: [id], onDelete: Cascade)
+  reportID   Int
+  staffID    String
+  question   String
+  answer     String?
+  askedAt    DateTime  @default(now())
+  answeredAt DateTime?
+
+  @@index([reportID])
+}
+
+/// See `src/style.ts` for what each one does.
+enum Style {
+  SUPPORT
+  TESTING
+  ALPHA
+}
+
+enum Status {
+  NEW
+  TESTING
+  NEEDS_INFO
+  ANSWERED
+  WITH_DEVS
+  ON_NOTION
+  /// TESTING only.
+  AWAITING_DEPLOY
+  FIXED
+  REMOVED
+  /// Closed by the import because nobody touched it for months.
+  EXPIRED
+}
+
+enum Frequency {
+  ALWAYS
+  SOMETIMES
+  ONCE
+  UNSURE
+}
+
+enum RemoveReason {
+  DUPLICATE
+  NOT_A_BUG
+  CANT_REPRODUCE
+  NOT_ENOUGH_DETAIL
+  SPAM
+}
+
+enum FileKind {
+  /// Shown in the card's gallery.
+  MEDIA
+  /// Shown as a download.
+  DOCUMENT
+  /// Too big, unsupported, or no longer available. Only the name is kept.
+  SKIPPED
 }
