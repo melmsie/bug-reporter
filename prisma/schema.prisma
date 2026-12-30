@@ -106,7 +106,7 @@ enum Status {
   AWAITING_DEPLOY
   FIXED
   REMOVED
-  /// Closed by the import because nobody touched it for months.
+  /// Closed because it got too old. The reporter isn't told, and the buttons on its card still work.
   EXPIRED
 }
 

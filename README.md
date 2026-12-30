@@ -36,7 +36,7 @@ in that same channel, above the button.
 ## How a report moves
 
 Every report is saved to the database first, with up to 10 images, videos, `.txt` or `.log` files posted alongside it.
-If Discord is down, the report is posted the next time the bot starts. Closed reports always stay in the database, but
+If Discord is down, the report is posted the next time the bot starts, unless it's over a month old by then. Closed reports always stay in the database, but
 their files only exist on Discord.
 
 **Support**
@@ -112,6 +112,7 @@ For a testing server, use `--style testing` and leave out `--logs` and `--button
 - Reports keep their numbers, and the buttons on the old messages keep working if the same bot account posted them.
 - Reports staff never touched are closed once they're 6 months old. Change that with `--months`.
 - Open reports without a usable message, such as ones another bot account posted, get a new card when the bot starts.
+  Ones over a month old are closed instead, without a post or a DM.
 
 ## Code
 

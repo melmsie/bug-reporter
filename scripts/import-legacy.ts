@@ -71,7 +71,9 @@ console.table(Object.fromEntries(totals));
 const unposted = data.filter(
   ({ status, messageID }) => !messageID && !['FIXED', 'REMOVED', 'EXPIRED'].includes(status),
 );
-console.log(`${unposted.length} open reports have no card from this bot. It will post them when it starts.`);
+console.log(
+  `${unposted.length} open reports have no card from this bot. When it starts, it posts the ones from the last month and closes the rest.`,
+);
 
 if (values['dry-run']) {
   console.log('Dry run, so nothing was saved.');

@@ -129,6 +129,37 @@ test('a report that can’t be posted is saved and posted later', async () => {
   assert.equal(await postMissingCards(discord.client, guildID), 0);
 });
 
+test('old reports without a post are closed quietly, and never posted', async () => {
+  const days = (count: number) => new Date(Date.now() - count * 24 * 60 * 60 * 1000);
+  for (const style of ['SUPPORT', 'TESTING'] as const) {
+    if (style === 'TESTING') {
+      await usePublicStyle('TESTING');
+    }
+    const channel = style === 'SUPPORT' ? channels.reports : channels.lobby;
+    const ids: number[] = [];
+    for (const createdAt of [days(70), days(31), days(29)]) {
+      const { id } = await createReport(guildID, { userID: reporter.id, description: 'Old bug', steps: '' });
+      await db.report.update({ where: { id }, data: { createdAt } });
+      ids.push(id);
+    }
+    const before = discord.in(channel).length;
+    assert.equal(await postMissingCards(discord.client, guildID), 1);
+    assert.equal(discord.in(channel).length, before + 1);
+    assert.equal(discord.in(channels.logs).length, 0);
+    assert.equal(discord.dmsTo(reporter.id).length, 0);
+    const saved = await db.report.findMany({ where: { id: { in: ids } }, orderBy: { id: 'asc' } });
+    assert.deepEqual(
+      saved.map(({ status, messageID, closedAt }) => [status, !!messageID, !!closedAt]),
+      [
+        ['EXPIRED', false, true],
+        ['EXPIRED', false, true],
+        ['NEW', true, false],
+      ],
+    );
+    assert.equal(await postMissingCards(discord.client, guildID), 0);
+  }
+});
+
 test('the one-time button goes away after a report, and the kept one stays', async () => {
   for (const keep of [false, true]) {
     await discord.command(staff, 'reportbutton', { keep });

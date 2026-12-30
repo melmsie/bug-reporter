@@ -157,14 +157,27 @@ export async function cardEdit(report: FullReport, current: Message) {
   return { ...cardMessage(saved, files), content: null, embeds: [] };
 }
 
-/** Posts open reports that have no card, such as ones saved while Discord was down or brought in by the import. */
+const MONTH = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Posts open reports that have no card, such as ones saved while Discord was down. Ones over a month old are
+ * closed without a post or a DM, so old reports can't flood the channel.
+ */
 export async function postMissingCards(client: Client, guildID: string): Promise<number> {
   const guild = await db.guild.findUnique({ where: { id: guildID } });
   if (!guild || !isReady(guild)) {
     return 0;
   }
+  const missing = { guildID, status: { in: OPEN }, messageID: null } satisfies Prisma.ReportWhereInput;
+  const { count: closed } = await db.report.updateMany({
+    where: { ...missing, createdAt: { lt: new Date(Date.now() - MONTH) } },
+    data: { status: 'EXPIRED', closedAt: new Date() },
+  });
+  if (closed) {
+    logger.info({ guild: guildID, closed }, 'Closed old reports that had no card');
+  }
   const reports = await db.report.findMany({
-    where: { guildID, status: { in: OPEN }, messageID: null },
+    where: missing,
     include,
     orderBy: { number: 'asc' },
   });
